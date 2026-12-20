@@ -1,0 +1,31 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_lab
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: products_db }
+    ports: ["3306:3306"]
+    volumes: ["mysql_data:/var/lib/mysql", "./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck: { test: ["CMD","mysqladmin","ping","-h","127.0.0.1","-proot"], interval: 5s, retries: 30 }
+  spring:
+    build: ./springboot
+    container_name: spring_app
+    depends_on: { mysql: { condition: service_healthy } }
+    ports: ["8080:8080"]
+    deploy: { resources: { limits: { cpus: "0.5", memory: 512M } } }
+    environment: { SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/products_db", SPRING_DATASOURCE_USERNAME: root, SPRING_DATASOURCE_PASSWORD: root }
+  express:
+    build: ./express
+    container_name: express_app
+    depends_on: { mysql: { condition: service_healthy } }
+    ports: ["3000:3000"]
+    deploy: { resources: { limits: { cpus: "0.5", memory: 512M } } }
+    environment: { DB_HOST: mysql, DB_USER: root, DB_PASSWORD: root, DB_NAME: products_db }
+  laravel:
+    build: ./laravel
+    container_name: laravel_app
+    depends_on: { mysql: { condition: service_healthy } }
+    ports: ["8000:8000"]
+    deploy: { resources: { limits: { cpus: "0.5", memory: 512M } } }
+    environment: { DB_CONNECTION: mysql, DB_HOST: mysql, DB_DATABASE: products_db, DB_USERNAME: root, DB_PASSWORD: root, APP_DEBUG: "false" }
+volumes:
+  mysql_data:
